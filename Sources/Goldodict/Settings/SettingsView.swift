@@ -916,11 +916,44 @@ private struct HistorySettings: View {
     let controller: DictationController
 
     @State private var confirmingClear = false
+    @State private var query = ""
 
     private var preferences: Preferences { controller.preferences }
 
+    private var matches: [HistoryEntry] {
+        controller.historyStore.matching(query)
+    }
+
     var body: some View {
         Form {
+            // La liste vient en tête : c'est ce qu'on vient chercher ici. Les
+            // réglages, on n'y touche qu'une fois.
+            Section("Dictées retenues") {
+                if controller.history.isEmpty {
+                    Text(preferences.historyEnabled
+                         ? "Rien encore. Les dictées apparaîtront ici au fil de la journée."
+                         : "L'historique est désactivé plus bas : rien n'est retenu.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    TextField("Rechercher…", text: $query)
+                        .textFieldStyle(.roundedBorder)
+
+                    if matches.isEmpty {
+                        Text("Aucune dictée ne contient ce texte.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(matches) { entry in
+                            HistoryEntryRow(entry: entry)
+                        }
+                        Text("\(matches.count) sur \(controller.history.count) dictée\(controller.history.count > 1 ? "s" : "") retenue\(controller.history.count > 1 ? "s" : "")")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
             Section("Ce que Goldodict retient") {
                 Toggle("Retenir les dictées", isOn: enabledBinding)
                 Text("Désactivé, aucune dictée n'entre dans l'historique, pas même en mémoire, et le panneau du menu ne propose plus de reprendre la dernière.")
@@ -1033,6 +1066,52 @@ private struct HistorySettings: View {
             get: { preferences.historyRetentionDays },
             set: { preferences.historyRetentionDays = $0 }
         )
+    }
+}
+
+/// Une dictée retenue, telle que les réglages la présentent.
+///
+/// Le texte est montré en entier, contrairement au panneau du menu qui le tronque
+/// à deux lignes : ici on est venu relire, pas jeter un coup d'œil. Un clic remet
+/// la dictée dans le presse-papiers, seul geste utile sur un texte déjà inséré.
+private struct HistoryEntryRow: View {
+    let entry: HistoryEntry
+
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(entry.label(relativeTo: Date()))
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
+                .frame(width: 76, alignment: .leading)
+
+            Text(entry.text)
+                .font(.system(size: 12))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: copy) {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 11))
+                    .foregroundStyle(copied ? Color.green : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Copier cette dictée")
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.text, forType: .string)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
     }
 }
 
