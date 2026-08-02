@@ -85,31 +85,20 @@ final class DictationController {
     }
 
     /// Une dictée passée, telle que le menu la présente.
-    struct Dictation: Identifiable, Equatable {
-        let id = UUID()
-        let text: String
-        let date: Date
-        /// Profil qui a traité la dictée : c'est à lui que profitera une
-        /// correction relevée dans la fenêtre de reprise.
-        let profileName: String
+    /// Le type vit désormais dans `GoldodictCore`, où il est testable et
+    /// sérialisable. L'alias garde son nom aux appelants.
+    typealias Dictation = HistoryEntry
 
-        /// « 14:32 ». L'heure suffit : l'historique ne survit pas à la session.
-        var time: String {
-            Dictation.formatter.string(from: date)
-        }
+    /// Les dernières dictées. En mémoire seule tant que l'utilisateur n'a pas
+    /// demandé le contraire dans les réglages : ni l'audio ni le texte ne touchent
+    /// le disque, ce qui ferme la question du secret professionnel. Activée, la
+    /// persistance n'écrit toujours que du texte.
+    var history: [Dictation] { historyStore.entries }
 
-        private static let formatter: DateFormatter = {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "fr_FR")
-            formatter.dateFormat = "HH:mm"
-            return formatter
-        }()
-    }
-
-    /// Les vingt dernières dictées, en mémoire seule. Rien n'est écrit sur disque :
-    /// ni l'audio, ni le texte, ce qui ferme la question du secret professionnel.
-    private(set) var history: [Dictation] = []
-    private let historyLimit = 20
+    /// Le magasin décide seul de ce qui touche le disque, en lisant les réglages.
+    /// Créé à la demande : il lui faut `preferences`, déjà construit à ce moment.
+    @ObservationIgnored
+    private(set) lazy var historyStore = HistoryStore(preferences: preferences)
 
     private var resolver = TriggerResolver()
     private let hotkey = HotkeyMonitor()
@@ -611,6 +600,7 @@ final class DictationController {
         repliqueStore.load()
         profileStore.load()
         styleObservationStore.load()
+        historyStore.load()
         ArchitectSession.purgeStaleSessions()
         reloadPipeline()
         restoreRelaunchHandoff()
@@ -973,14 +963,11 @@ final class DictationController {
     func record(transcript: String, profileName: String = AppProfile.redaction.name) {
         guard !transcript.isEmpty else { return }
         lastTranscript = transcript
-        history.insert(Dictation(text: transcript, date: Date(), profileName: profileName), at: 0)
-        if history.count > historyLimit {
-            history.removeLast(history.count - historyLimit)
-        }
+        historyStore.record(text: transcript, profileName: profileName)
     }
 
     func clearHistory() {
-        history.removeAll()
+        historyStore.clear()
         lastTranscript = ""
     }
 

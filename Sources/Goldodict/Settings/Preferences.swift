@@ -33,12 +33,17 @@ final class Preferences {
         static let styleObservationAuto = "learning.observeFieldAuto"
         static let dossierAutoDetect = "goldocab.autoDetect"
         static let reviewBeforePaste = "output.reviewBeforePaste"
+        static let historyEnabled = "history.enabled"
+        static let historyPersisted = "history.persisted"
+        static let historyLimit = "history.limit"
+        static let historyRetentionDays = "history.retentionDays"
 
         static let all = [
             engine, whisperModel, hotkeyCode, hotkeyModifiers, autoPaste, restorePasteboard,
             holdThreshold, simpleMarks, lineBreaks, compoundMarks, capitalize,
             correctionEnabled, correctionRetention, ollamaModel, lineFormat, hotkeyTrigger,
             styleLearning, styleObservationAuto, dossierAutoDetect, reviewBeforePaste,
+            historyEnabled, historyPersisted, historyLimit, historyRetentionDays,
         ]
     }
 
@@ -70,6 +75,13 @@ final class Preferences {
             Key.styleObservationAuto: true,
             Key.dossierAutoDetect: true,
             Key.reviewBeforePaste: true,
+            Key.historyEnabled: true,
+            // Rien sur disque tant que l'utilisateur ne l'a pas demandé. C'est la
+            // promesse de l'application, et un défaut ne se renverse pas par une
+            // mise à jour.
+            Key.historyPersisted: false,
+            Key.historyLimit: DictationHistory.defaultLimit,
+            Key.historyRetentionDays: DictationHistory.defaultRetentionDays,
         ])
     }
 
@@ -126,6 +138,38 @@ final class Preferences {
     var reviewBeforePaste: Bool {
         get { access(keyPath: \.reviewBeforePaste); return defaults.bool(forKey: Key.reviewBeforePaste) }
         set { withMutation(keyPath: \.reviewBeforePaste) { defaults.set(newValue, forKey: Key.reviewBeforePaste) } }
+    }
+
+    // MARK: - Historique
+
+    /// Retenir les dictées. Désactivé, aucune n'entre dans l'historique, pas même
+    /// en mémoire : le panneau du menu n'en garde plus la trace d'une seule.
+    var historyEnabled: Bool {
+        get { access(keyPath: \.historyEnabled); return defaults.bool(forKey: Key.historyEnabled) }
+        set { withMutation(keyPath: \.historyEnabled) { defaults.set(newValue, forKey: Key.historyEnabled) } }
+    }
+
+    /// Conserver l'historique entre les sessions.
+    ///
+    /// Désactivé par défaut, et c'est le seul réglage de l'application qui écrit du
+    /// texte dicté sur disque. Le fichier ne contient jamais d'audio.
+    var historyPersisted: Bool {
+        get { access(keyPath: \.historyPersisted); return defaults.bool(forKey: Key.historyPersisted) }
+        set { withMutation(keyPath: \.historyPersisted) { defaults.set(newValue, forKey: Key.historyPersisted) } }
+    }
+
+    /// Nombre de dictées retenues.
+    var historyLimit: Int {
+        get { access(keyPath: \.historyLimit); return defaults.integer(forKey: Key.historyLimit) }
+        set { withMutation(keyPath: \.historyLimit) { defaults.set(newValue, forKey: Key.historyLimit) } }
+    }
+
+    /// Âge au-delà duquel une dictée est purgée, en jours. Zéro désactive la purge.
+    /// Elle ne vaut que pour l'historique persistant : celui de session ne vit pas
+    /// assez longtemps pour vieillir.
+    var historyRetentionDays: Int {
+        get { access(keyPath: \.historyRetentionDays); return defaults.integer(forKey: Key.historyRetentionDays) }
+        set { withMutation(keyPath: \.historyRetentionDays) { defaults.set(newValue, forKey: Key.historyRetentionDays) } }
     }
 
     /// Part minimale des mots à conserver pour qu'une correction soit acceptée.

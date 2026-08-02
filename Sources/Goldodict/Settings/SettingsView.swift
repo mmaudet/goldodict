@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var section: Section = .dictation
 
     enum Section: String, CaseIterable, Identifiable {
-        case dictation, text, vocabulary, applications, learning, repliques
+        case dictation, text, vocabulary, applications, learning, history, repliques
 
         var id: String { rawValue }
 
@@ -28,6 +28,7 @@ struct SettingsView: View {
             case .vocabulary: return "Vocabulaire"
             case .applications: return "Applications"
             case .learning: return "Style appris"
+            case .history: return "Historique"
             case .repliques: return "Répliques"
             }
         }
@@ -39,6 +40,7 @@ struct SettingsView: View {
             case .vocabulary: return "character.book.closed"
             case .applications: return "app.badge.checkmark"
             case .learning: return "sparkles"
+            case .history: return "clock.arrow.circlepath"
             case .repliques: return "film"
             }
         }
@@ -50,6 +52,7 @@ struct SettingsView: View {
             case .vocabulary: return "Noms propres et abréviations"
             case .applications: return "Un traitement par application"
             case .learning: return "Corrections répétées, proposées avant d'être apprises"
+            case .history: return "Ce qui est retenu, et pour combien de temps"
             case .repliques: return "Ce que dit la pastille"
             }
         }
@@ -89,6 +92,7 @@ struct SettingsView: View {
                 case .vocabulary: LexiconSettings(controller: controller)
                 case .applications: ProfileSettings(controller: controller)
                 case .learning: StyleLearningSettings(controller: controller)
+                case .history: HistorySettings(controller: controller)
                 case .repliques: RepliqueSettings(controller: controller)
                 }
             }
@@ -899,6 +903,306 @@ private struct StyleLearningSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Historique
+
+/// Le seul écran de l'application où l'on peut demander que du texte dicté soit
+/// écrit sur disque. Il dit donc les choses en toutes lettres : le fichier, ce
+/// qu'il contient, et ce qu'il ne contiendra jamais.
+/// Le seul écran de l'application où l'on peut demander que du texte dicté soit
+/// écrit sur disque.
+///
+/// Il porte deux choses de nature différente : ce qui est retenu, qu'on vient
+/// consulter, et les règles de rétention, qu'on règle une fois. Les mêler dans une
+/// seule colonne obligeait à faire défiler la liste entière pour atteindre un
+/// interrupteur, et noyait la liste sous des réglages qu'on ne relit jamais.
+private struct HistorySettings: View {
+
+    let controller: DictationController
+
+    private enum Tab: String, CaseIterable, Identifiable {
+        case entries, rules
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .entries: return "Dictées retenues"
+            case .rules: return "Ce qui est retenu"
+            }
+        }
+    }
+
+    @State private var tab: Tab = .entries
+    @State private var query = ""
+    @State private var confirmingClear = false
+
+    private var preferences: Preferences { controller.preferences }
+    private var matches: [HistoryEntry] { controller.historyStore.matching(query) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                ForEach(Tab.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            switch tab {
+            case .entries: entries
+            case .rules: rules
+            }
+        }
+    }
+
+    // MARK: - Les dictées
+
+    private var entries: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                TextField("Rechercher dans les dictées…", text: $query)
+                    .textFieldStyle(.plain)
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
+
+            if controller.history.isEmpty {
+                placeholder(preferences.historyEnabled
+                    ? "Rien encore. Les dictées apparaîtront ici au fil de la journée."
+                    : "L'historique est désactivé dans l'autre onglet : rien n'est retenu.")
+            } else if matches.isEmpty {
+                placeholder("Aucune dictée ne contient ce texte.")
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(matches) { entry in
+                            HistoryEntryRow(entry: entry) {
+                                controller.historyStore.remove(entry.id)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+                }
+
+                Divider()
+                HStack {
+                    Text("\(matches.count) sur \(controller.history.count) dictée\(controller.history.count > 1 ? "s" : "") retenue\(controller.history.count > 1 ? "s" : "")")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                    Spacer()
+                    Button("Tout vider") { confirmingClear = true }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11))
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .confirmationDialog(
+            "Vider l'historique ?",
+            isPresented: $confirmingClear,
+            titleVisibility: .visible
+        ) {
+            Button("Vider", role: .destructive) { controller.clearHistory() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Les \(controller.history.count) dictées retenues seront perdues. Le texte déjà inséré dans vos documents n'est pas touché.")
+        }
+    }
+
+    private func placeholder(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 30)
+            .multilineTextAlignment(.center)
+    }
+
+    // MARK: - Les règles
+
+    private var rules: some View {
+        Form {
+            Section("Ce que Goldodict retient") {
+                Toggle("Retenir les dictées", isOn: enabledBinding)
+                Text("Désactivé, aucune dictée n'entre dans l'historique, pas même en mémoire, et le panneau du menu ne propose plus de reprendre la dernière.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if preferences.historyEnabled {
+                    Stepper(value: limitBinding, in: 5...200, step: 5) {
+                        Text("Dictées conservées : \(preferences.historyLimit)")
+                    }
+                }
+            }
+
+            if preferences.historyEnabled {
+                Section("Entre les sessions") {
+                    Toggle("Conserver l'historique après la fermeture", isOn: persistedBinding)
+                    Text(persistenceDetail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if preferences.historyPersisted {
+                        Stepper(value: retentionBinding, in: 0...365, step: 1) {
+                            Text(retentionLabel)
+                        }
+                        Text("À zéro, rien n'expire : l'historique ne s'efface plus que sur demande.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var persistenceDetail: String {
+        guard preferences.historyPersisted else {
+            return "Décoché, l'historique vit en mémoire et disparaît avec l'application, comme tout le reste de ce que dicte Goldodict."
+        }
+        return """
+        Le texte des dictées est écrit dans \(HistoryStore.fileURL.path(percentEncoded: false)). \
+        L'audio n'est jamais enregistré, ni ici ni ailleurs, et le fichier ne dit pas dans quelle \
+        application la dictée a été insérée. Décocher efface le fichier.
+        """
+    }
+
+    private var retentionLabel: String {
+        let days = preferences.historyRetentionDays
+        guard days > 0 else { return "Purge automatique : aucune" }
+        return "Purge automatique après \(days) jour\(days > 1 ? "s" : "")"
+    }
+
+    // MARK: - Liaisons
+
+    /// Éteindre l'historique vide ce qui avait été retenu : le laisser en place
+    /// contredirait la case qu'on vient de décocher.
+    private var enabledBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.historyEnabled },
+            set: { enabled in
+                preferences.historyEnabled = enabled
+                if !enabled { controller.clearHistory() }
+            }
+        )
+    }
+
+    /// Retirer la persistance efface le fichier. Un consentement repris doit
+    /// emporter ce qu'il avait autorisé, sans quoi il ne vaut rien.
+    private var persistedBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.historyPersisted },
+            set: { persisted in
+                preferences.historyPersisted = persisted
+                if !persisted { controller.historyStore.stopPersisting() }
+            }
+        )
+    }
+
+    private var limitBinding: Binding<Int> {
+        Binding(get: { preferences.historyLimit }, set: { preferences.historyLimit = $0 })
+    }
+
+    private var retentionBinding: Binding<Int> {
+        Binding(get: { preferences.historyRetentionDays }, set: { preferences.historyRetentionDays = $0 })
+    }
+}
+
+/// Une dictée retenue.
+///
+/// Repliée par défaut sur deux lignes : une liste ne sert qu'à retrouver, et un
+/// paragraphe entier par entrée en fait un mur. Le chevron déplie celle qu'on
+/// cherchait, et le texte y devient sélectionnable.
+private struct HistoryEntryRow: View {
+
+    let entry: HistoryEntry
+    let onDelete: () -> Void
+
+    @State private var expanded = false
+    @State private var hovering = false
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Text(entry.label(relativeTo: Date()))
+                    .font(.system(size: 11))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 74, alignment: .leading)
+
+                Text(entry.text)
+                    .font(.system(size: 12))
+                    .lineLimit(expanded ? nil : 2)
+                    // La sélection n'est offerte qu'une fois la ligne dépliée : sur
+                    // une ligne tronquée, elle empêcherait le clic qui la déplie.
+                    .textSelection(.enabled)
+                    .allowsHitTesting(expanded)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 8) {
+                    Button(action: copy) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .foregroundStyle(copied ? Color.green : Color.secondary)
+                    }
+                    .help("Copier")
+
+                    Button(action: onDelete) {
+                        Image(systemName: "trash")
+                            .foregroundStyle(.secondary)
+                    }
+                    .help("Retirer cette dictée")
+                }
+                .font(.system(size: 11))
+                .buttonStyle(.plain)
+                .opacity(hovering || copied ? 1 : 0)
+
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color.primary.opacity(hovering ? 0.07 : 0.04), in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onTapGesture { expanded.toggle() }
+        .onHover { hovering = $0 }
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.text, forType: .string)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
     }
 }
 
