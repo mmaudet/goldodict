@@ -240,6 +240,7 @@ struct MenuPanel: View {
                 Picker("", selection: engineSelection) {
                     Text(controller.appleEngine.displayName).tag("apple")
                     Text(controller.whisperEngine.displayName).tag("whisper-mlx")
+                    Text(controller.parakeetEngine.displayName).tag("parakeet-mlx")
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()

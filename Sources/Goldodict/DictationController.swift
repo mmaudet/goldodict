@@ -187,7 +187,15 @@ final class DictationController {
 
     func selectEngine(identifier: String) {
         preferences.engineIdentifier = identifier
-        select(engine: identifier == "whisper-mlx" ? whisperEngine : appleEngine)
+        select(engine: engine(for: identifier))
+    }
+
+    private func engine(for identifier: String) -> TranscriptionEngine {
+        switch identifier {
+        case "whisper-mlx": return whisperEngine
+        case "parakeet-mlx": return parakeetEngine
+        default: return appleEngine
+        }
     }
 
     func updateProfile(_ profile: AppProfile) {
@@ -207,6 +215,9 @@ final class DictationController {
     /// Moteurs disponibles, dans l'ordre d'affichage.
     let appleEngine = AppleSpeechEngine()
     private(set) var whisperEngine = WhisperMLXEngine()
+
+    /// Parakeet TDT v3, multilingue. Modèle immuable, comme celui de Whisper.
+    let parakeetEngine = ParakeetMLXEngine()
 
     /// Change le modèle Whisper. L'instance est remplacée plutôt que mutée, le
     /// modèle étant immuable par construction.
@@ -627,8 +638,8 @@ final class DictationController {
         if preferences.whisperModel != whisperEngine.model {
             whisperEngine = WhisperMLXEngine(model: preferences.whisperModel)
         }
-        if preferences.engineIdentifier == "whisper-mlx" {
-            select(engine: whisperEngine)
+        if preferences.engineIdentifier != appleEngine.identifier {
+            select(engine: engine(for: preferences.engineIdentifier))
         }
 
         // Les autorisations ne sont pas demandées ici. Deux fenêtres système au
