@@ -403,31 +403,35 @@ private struct TextSettings: View {
                 CorrectorRow(
                     label: "Apple, sur l'appareil",
                     detail: availability.apple
-                        ? "prêt, utilisé en premier"
+                        ? role(of: "apple")
                         : (AppleFoundationCorrector.unavailabilityReason ?? "indisponible"),
                     ready: availability.apple
                 )
                 CorrectorRow(
                     label: "Ollama — \(controller.preferences.ollamaModel)",
-                    detail: ollamaDetail,
+                    detail: availability.ollama.isReady ? role(of: "ollama") : ollamaDetail,
                     ready: availability.ollama.isReady
                 )
 
-                // Le choix n'apparaît que si le démon répond, et il est peuplé de ce
-                // qu'il sert réellement plutôt que d'un catalogue à jour d'on ne sait
-                // quand. Un seul modèle servi et déjà retenu ne mérite pas de liste.
-                if availability.ollama.served.count > 1 || !availability.ollama.isReady,
-                   !availability.ollama.served.isEmpty {
+                // Dès que le démon répond, le choix est offert, fût-ce sur un seul
+                // modèle : voir ce qui est servi vaut mieux que le deviner, et un
+                // `ollama pull` en ligne de commande n'a pas à obliger l'utilisateur
+                // à passer par un fichier de préférences pour en profiter.
+                if !modelOptions.isEmpty {
                     Picker("Modèle", selection: ollamaModelBinding) {
-                        ForEach(availability.ollama.served, id: \.self) { name in
+                        ForEach(modelOptions, id: \.self) { name in
                             Text(name).tag(name)
                         }
                     }
+                    Text("La liste vient de ce que sert le démon, relue à chaque ouverture de cet onglet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
-                Text("Le modèle d'Apple refuse parfois les contenus sensibles, fréquents en matière pénale. Ollama prend alors le relais, sans quoi la dictée passerait sans correction.")
+                Text(orderRationale)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section("Commandes de ponctuation") {
@@ -465,6 +469,40 @@ private struct TextSettings: View {
         case .daemonUnreachable:
             return "démon arrêté, aucun repli disponible"
         }
+    }
+
+    /// Le rôle réel d'un correcteur, et non celui qu'il tenait avant que l'ordre
+    /// devienne réglable. Une ligne qui annonce « utilisé en premier » quand l'autre
+    /// est passé devant vaut moins que pas de ligne du tout.
+    private func role(of identifier: String) -> String {
+        guard identifier != controller.preferences.correctionPrimary else {
+            return "prêt, utilisé en premier"
+        }
+        guard controller.preferences.correctionFallback else {
+            return "prêt, mais le secours est désactivé"
+        }
+        return "prêt, prend le relais en cas de refus ou de lenteur"
+    }
+
+    /// Le modèle retenu figure toujours dans la liste, même si le démon ne le sert
+    /// plus : sans cela le menu paraîtrait vide et l'on ne saurait pas ce qui est
+    /// configuré.
+    private var modelOptions: [String] {
+        let served = availability.ollama.served
+        let current = controller.preferences.ollamaModel
+        guard !served.isEmpty else { return [] }
+        return served.contains(current) ? served : [current] + served
+    }
+
+    private var orderRationale: String {
+        let apple = "Le modèle d'Apple refuse parfois les contenus sensibles, fréquents en matière pénale."
+        guard controller.preferences.correctionPrimary == "apple" else {
+            return "\(apple) Il ne verra ici que ce qu'Ollama n'a pas su corriger."
+        }
+        guard controller.preferences.correctionFallback else {
+            return "\(apple) Sans secours, ces dictées-là passeront sans correction."
+        }
+        return "\(apple) Ollama prend alors le relais, sans quoi la dictée passerait sans correction."
     }
 
     private var primaryBinding: Binding<String> {
