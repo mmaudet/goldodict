@@ -94,7 +94,9 @@ struct SettingsView: View {
             }
             .navigationTitle(section.title)
         }
-        .frame(width: 760, height: 560)
+        // Un plancher, pas une taille : sous 700 sur 460 la barre latérale et le
+        // détail se disputent la place, au-dessus c'est à l'utilisateur de voir.
+        .frame(minWidth: 700, idealWidth: 760, minHeight: 460, idealHeight: 560)
     }
 }
 
@@ -388,6 +390,16 @@ private struct TextSettings: View {
             }
 
             Section("Modèles de relecture") {
+                Picker("Essayé en premier", selection: primaryBinding) {
+                    Text("Apple, sur l'appareil").tag("apple")
+                    Text("Ollama").tag("ollama")
+                }
+                Toggle("Essayer l'autre en secours", isOn: fallbackBinding)
+                Text("Apple répond en une seconde et ne dépend de rien. Ollama corrige souvent mieux et coûte un peu plus. Sans secours, un refus ou une absence laisse passer le texte brut.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
                 CorrectorRow(
                     label: "Apple, sur l'appareil",
                     detail: availability.apple
@@ -453,6 +465,20 @@ private struct TextSettings: View {
         case .daemonUnreachable:
             return "démon arrêté, aucun repli disponible"
         }
+    }
+
+    private var primaryBinding: Binding<String> {
+        Binding(
+            get: { controller.preferences.correctionPrimary },
+            set: { controller.setCorrectionOrder(primary: $0, fallback: controller.preferences.correctionFallback) }
+        )
+    }
+
+    private var fallbackBinding: Binding<Bool> {
+        Binding(
+            get: { controller.preferences.correctionFallback },
+            set: { controller.setCorrectionOrder(primary: controller.preferences.correctionPrimary, fallback: $0) }
+        )
     }
 
     private var ollamaModelBinding: Binding<String> {
