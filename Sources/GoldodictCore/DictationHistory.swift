@@ -85,6 +85,15 @@ public struct DictationHistory: Codable, Equatable, Sendable {
         entries.removeAll()
     }
 
+    /// Retire une dictée et une seule.
+    ///
+    /// Tout effacer est un geste de ménage ; retirer une ligne en est un autre, celui
+    /// de la phrase qu'on ne veut pas voir rester. Sans lui, se débarrasser d'une
+    /// dictée sensible coûtait tout le reste.
+    public mutating func remove(id: UUID) {
+        entries.removeAll { $0.id == id }
+    }
+
     /// Recherche insensible à la casse et aux accents, comme le lexique.
     ///
     /// Une requête vide rend tout : le champ de recherche ne doit pas vider la liste

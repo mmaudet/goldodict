@@ -73,6 +73,17 @@ final class HistoryStore {
         forgetFile()
     }
 
+    /// Retire une dictée. Le fichier suit aussitôt, et disparaît s'il ne reste
+    /// rien : un fichier vide sur disque contredirait le geste qu'on vient de faire.
+    func remove(_ id: UUID) {
+        history.remove(id: id)
+        if history.entries.isEmpty {
+            forgetFile()
+        } else {
+            save()
+        }
+    }
+
     /// À l'extinction de la persistance : ce qui a été écrit ne doit pas survivre au
     /// retrait du consentement. L'historique de la session en cours, lui, reste.
     func stopPersisting() {

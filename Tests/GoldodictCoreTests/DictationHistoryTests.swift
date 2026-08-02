@@ -87,6 +87,19 @@ struct DictationHistoryTests {
         #expect(history.matching("cassation").isEmpty)
     }
 
+    @Test("Une dictée se retire sans emporter les autres")
+    func removingOneLeavesTheRest() {
+        let keep = entry("à garder", from: reference)
+        let drop = entry("à retirer", from: reference)
+        var history = DictationHistory(entries: [keep, drop])
+
+        history.remove(id: drop.id)
+        #expect(history.entries.map(\.text) == ["à garder"])
+
+        history.remove(id: drop.id)
+        #expect(history.entries.count == 1)
+    }
+
     @Test("Vider laisse un registre vide")
     func clearingEmptiesTheRegister() {
         var history = DictationHistory(entries: [entry("une", from: reference)])
