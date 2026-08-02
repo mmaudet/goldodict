@@ -17,7 +17,7 @@ struct SettingsView: View {
     @State private var section: Section = .dictation
 
     enum Section: String, CaseIterable, Identifiable {
-        case dictation, text, vocabulary, applications, learning, repliques
+        case dictation, text, vocabulary, applications, learning, history, repliques
 
         var id: String { rawValue }
 
@@ -28,6 +28,7 @@ struct SettingsView: View {
             case .vocabulary: return "Vocabulaire"
             case .applications: return "Applications"
             case .learning: return "Style appris"
+            case .history: return "Historique"
             case .repliques: return "Répliques"
             }
         }
@@ -39,6 +40,7 @@ struct SettingsView: View {
             case .vocabulary: return "character.book.closed"
             case .applications: return "app.badge.checkmark"
             case .learning: return "sparkles"
+            case .history: return "clock.arrow.circlepath"
             case .repliques: return "film"
             }
         }
@@ -50,6 +52,7 @@ struct SettingsView: View {
             case .vocabulary: return "Noms propres et abréviations"
             case .applications: return "Un traitement par application"
             case .learning: return "Corrections répétées, proposées avant d'être apprises"
+            case .history: return "Ce qui est retenu, et pour combien de temps"
             case .repliques: return "Ce que dit la pastille"
             }
         }
@@ -89,6 +92,7 @@ struct SettingsView: View {
                 case .vocabulary: LexiconSettings(controller: controller)
                 case .applications: ProfileSettings(controller: controller)
                 case .learning: StyleLearningSettings(controller: controller)
+                case .history: HistorySettings(controller: controller)
                 case .repliques: RepliqueSettings(controller: controller)
                 }
             }
@@ -899,6 +903,136 @@ private struct StyleLearningSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Historique
+
+/// Le seul écran de l'application où l'on peut demander que du texte dicté soit
+/// écrit sur disque. Il dit donc les choses en toutes lettres : le fichier, ce
+/// qu'il contient, et ce qu'il ne contiendra jamais.
+private struct HistorySettings: View {
+
+    let controller: DictationController
+
+    @State private var confirmingClear = false
+
+    private var preferences: Preferences { controller.preferences }
+
+    var body: some View {
+        Form {
+            Section("Ce que Goldodict retient") {
+                Toggle("Retenir les dictées", isOn: enabledBinding)
+                Text("Désactivé, aucune dictée n'entre dans l'historique, pas même en mémoire, et le panneau du menu ne propose plus de reprendre la dernière.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if preferences.historyEnabled {
+                    Stepper(value: limitBinding, in: 5...200, step: 5) {
+                        Text("Dictées conservées : \(preferences.historyLimit)")
+                    }
+                }
+            }
+
+            if preferences.historyEnabled {
+                Section("Entre les sessions") {
+                    Toggle("Conserver l'historique après la fermeture", isOn: persistedBinding)
+                    Text(persistenceDetail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if preferences.historyPersisted {
+                        Stepper(value: retentionBinding, in: 0...365, step: 1) {
+                            Text(retentionLabel)
+                        }
+                        Text("À zéro, rien n'expire : l'historique ne s'efface plus que sur demande.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Section {
+                Button("Vider l'historique maintenant", role: .destructive) {
+                    confirmingClear = true
+                }
+                .disabled(controller.history.isEmpty)
+
+                Text("Efface les dictées en mémoire, et le fichier s'il existe.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog(
+            "Vider l'historique ?",
+            isPresented: $confirmingClear,
+            titleVisibility: .visible
+        ) {
+            Button("Vider", role: .destructive) { controller.clearHistory() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Les \(controller.history.count) dictées retenues seront perdues. Le texte déjà inséré dans vos documents n'est pas touché.")
+        }
+    }
+
+    private var persistenceDetail: String {
+        guard preferences.historyPersisted else {
+            return "Décoché, l'historique vit en mémoire et disparaît avec l'application, comme tout le reste de ce que dicte Goldodict."
+        }
+        return """
+        Le texte des dictées est écrit dans \(HistoryStore.fileURL.path(percentEncoded: false)). \
+        L'audio n'est jamais enregistré, ni ici ni ailleurs, et le fichier ne dit pas dans quelle \
+        application la dictée a été insérée. Décocher efface le fichier.
+        """
+    }
+
+    private var retentionLabel: String {
+        let days = preferences.historyRetentionDays
+        guard days > 0 else { return "Purge automatique : aucune" }
+        return "Purge automatique après \(days) jour\(days > 1 ? "s" : "")"
+    }
+
+    // MARK: - Liaisons
+
+    /// Éteindre l'historique vide ce qui avait été retenu : le laisser en place
+    /// contredirait la case qu'on vient de décocher.
+    private var enabledBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.historyEnabled },
+            set: { enabled in
+                preferences.historyEnabled = enabled
+                if !enabled { controller.clearHistory() }
+            }
+        )
+    }
+
+    /// Retirer la persistance efface le fichier. Un consentement repris doit
+    /// emporter ce qu'il avait autorisé, sans quoi il ne vaut rien.
+    private var persistedBinding: Binding<Bool> {
+        Binding(
+            get: { preferences.historyPersisted },
+            set: { persisted in
+                preferences.historyPersisted = persisted
+                if !persisted { controller.historyStore.stopPersisting() }
+            }
+        )
+    }
+
+    private var limitBinding: Binding<Int> {
+        Binding(
+            get: { preferences.historyLimit },
+            set: { preferences.historyLimit = $0 }
+        )
+    }
+
+    private var retentionBinding: Binding<Int> {
+        Binding(
+            get: { preferences.historyRetentionDays },
+            set: { preferences.historyRetentionDays = $0 }
+        )
     }
 }
 
