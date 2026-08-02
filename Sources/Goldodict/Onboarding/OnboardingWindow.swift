@@ -210,6 +210,14 @@ struct OnboardingView: View {
             ) {
                 controller.selectEngine(identifier: "whisper-mlx")
             }
+
+            EngineCard(
+                title: controller.parakeetEngine.displayName,
+                detail: "Transcrit par lots comme Whisper, plus vite. Ponctue et met les majuscules de lui-même. Il détecte la langue seul et n'accepte pas le biais du lexique.",
+                selected: controller.currentEngineIdentifier == "parakeet-mlx"
+            ) {
+                controller.selectEngine(identifier: "parakeet-mlx")
+            }
         }
     }
 
