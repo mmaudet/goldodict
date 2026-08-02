@@ -189,6 +189,12 @@ final class DictationController {
         select(engine: engine(for: identifier))
     }
 
+    /// Nom complet du moteur en service, modèle compris. Le panneau du menu affiche
+    /// des étiquettes courtes pour tenir dans sa largeur, et rend le détail ici.
+    var currentEngineDisplayName: String {
+        engine(for: currentEngineIdentifier).displayName
+    }
+
     private func engine(for identifier: String) -> TranscriptionEngine {
         switch identifier {
         case "whisper-mlx": return whisperEngine

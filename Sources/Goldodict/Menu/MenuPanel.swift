@@ -238,17 +238,30 @@ struct MenuPanel: View {
                 MenuLevelMeter(level: { controller.currentLevel })
             }
 
-            HStack(spacing: 8) {
-                Text("Moteur")
-                    .font(.system(size: 12))
-                Picker("", selection: engineSelection) {
-                    Text(controller.appleEngine.displayName).tag("apple")
-                    Text(controller.whisperEngine.displayName).tag("whisper-mlx")
-                    Text(controller.parakeetEngine.displayName).tag("parakeet-mlx")
+            // Étiquettes réduites au nom de famille du moteur. Le panneau fait 380
+            // points, marges déduites il en reste 352, et « Whisper (large-v3-turbo) »
+            // en consommait déjà la moitié à lui seul : à trois moteurs, le contrôle
+            // segmenté déborde et emporte la mise en page du panneau avec lui. Le
+            // modèle exact se lit sur la ligne du dessous, où il ne contraint rien.
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("Moteur")
+                        .font(.system(size: 12))
+                    Picker("", selection: engineSelection) {
+                        Text("Apple").tag("apple")
+                        Text("Whisper").tag("whisper-mlx")
+                        Text("Parakeet").tag("parakeet-mlx")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(controller.state.isBusy)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(controller.state.isBusy)
+
+                Text(controller.currentEngineDisplayName)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
         .padding(.horizontal, 14)
