@@ -390,35 +390,35 @@ private struct TextSettings: View {
             }
 
             Section("Modèles de relecture") {
-                Picker("Essayé en premier", selection: primaryBinding) {
-                    Text("Apple, sur l'appareil").tag("apple")
-                    Text("Ollama").tag("ollama")
+                // L'ordre se montre au lieu de se choisir : deux lignes qu'on
+                // déplace disent d'un coup d'œil qui passe devant, là où une liste
+                // déroulante obligeait à la lire pour le savoir.
+                List {
+                    ForEach(order, id: \.self) { identifier in
+                        correctorRow(identifier)
+                    }
+                    .onMove(perform: reorder)
                 }
-                Toggle("Essayer l'autre en secours", isOn: fallbackBinding)
-                Text("Apple répond en une seconde et ne dépend de rien. Ollama corrige souvent mieux et coûte un peu plus. Sans secours, un refus ou une absence laisse passer le texte brut.")
+                .listStyle(.plain)
+                .scrollDisabled(true)
+                .frame(height: 96)
+
+                Text("Glissez une ligne pour changer l'ordre. Le premier est essayé d'abord.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Toggle("Utiliser \(secondaryName) en secours", isOn: fallbackBinding)
+                Text("Sans secours, un refus ou une absence du premier laisse passer le texte brut, sans correction.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-
-                CorrectorRow(
-                    label: "Apple, sur l'appareil",
-                    detail: availability.apple
-                        ? role(of: "apple")
-                        : (AppleFoundationCorrector.unavailabilityReason ?? "indisponible"),
-                    ready: availability.apple
-                )
-                CorrectorRow(
-                    label: "Ollama — \(controller.preferences.ollamaModel)",
-                    detail: availability.ollama.isReady ? role(of: "ollama") : ollamaDetail,
-                    ready: availability.ollama.isReady
-                )
 
                 // Dès que le démon répond, le choix est offert, fût-ce sur un seul
                 // modèle : voir ce qui est servi vaut mieux que le deviner, et un
                 // `ollama pull` en ligne de commande n'a pas à obliger l'utilisateur
                 // à passer par un fichier de préférences pour en profiter.
                 if !modelOptions.isEmpty {
-                    Picker("Modèle", selection: ollamaModelBinding) {
+                    Picker("Modèle Ollama", selection: ollamaModelBinding) {
                         ForEach(modelOptions, id: \.self) { name in
                             Text(name).tag(name)
                         }
@@ -471,6 +471,42 @@ private struct TextSettings: View {
         }
     }
 
+    /// Les correcteurs dans leur ordre d'essai. Le premier de la liste est celui que
+    /// les préférences retiennent, l'autre suit.
+    private var order: [String] {
+        controller.preferences.correctionPrimary == "ollama" ? ["ollama", "apple"] : ["apple", "ollama"]
+    }
+
+    private var secondaryName: String {
+        order.last == "apple" ? "Apple" : "Ollama"
+    }
+
+    private func reorder(from source: IndexSet, to destination: Int) {
+        var moved = order
+        moved.move(fromOffsets: source, toOffset: destination)
+        guard let first = moved.first else { return }
+        controller.setCorrectionOrder(primary: first, fallback: controller.preferences.correctionFallback)
+    }
+
+    @ViewBuilder
+    private func correctorRow(_ identifier: String) -> some View {
+        if identifier == "apple" {
+            CorrectorRow(
+                label: "Apple, sur l'appareil",
+                detail: availability.apple
+                    ? role(of: "apple")
+                    : (AppleFoundationCorrector.unavailabilityReason ?? "indisponible"),
+                ready: availability.apple
+            )
+        } else {
+            CorrectorRow(
+                label: "Ollama — \(controller.preferences.ollamaModel)",
+                detail: availability.ollama.isReady ? role(of: "ollama") : ollamaDetail,
+                ready: availability.ollama.isReady
+            )
+        }
+    }
+
     /// Le rôle réel d'un correcteur, et non celui qu'il tenait avant que l'ordre
     /// devienne réglable. Une ligne qui annonce « utilisé en premier » quand l'autre
     /// est passé devant vaut moins que pas de ligne du tout.
@@ -503,13 +539,6 @@ private struct TextSettings: View {
             return "\(apple) Sans secours, ces dictées-là passeront sans correction."
         }
         return "\(apple) Ollama prend alors le relais, sans quoi la dictée passerait sans correction."
-    }
-
-    private var primaryBinding: Binding<String> {
-        Binding(
-            get: { controller.preferences.correctionPrimary },
-            set: { controller.setCorrectionOrder(primary: $0, fallback: controller.preferences.correctionFallback) }
-        )
     }
 
     private var fallbackBinding: Binding<Bool> {
