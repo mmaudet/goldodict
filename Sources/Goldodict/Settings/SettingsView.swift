@@ -240,8 +240,15 @@ private struct DictationSettings: View {
                 Picker("Moteur", selection: engineBinding) {
                     Text(controller.appleEngine.displayName).tag("apple")
                     Text("Whisper (MLX)").tag("whisper-mlx")
+                    Text(controller.parakeetEngine.displayName).tag("parakeet-mlx")
                 }
                 .pickerStyle(.radioGroup)
+
+                if controller.currentEngineIdentifier == "parakeet-mlx" {
+                    Text("Transcription par lots, plus rapide que Whisper. Ponctuation et majuscules produites par le modèle. Il détecte la langue seul, et le drapeau « biaiser » du lexique reste sans effet : la correction après coup continue de s'appliquer.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 if controller.currentEngineIdentifier == "whisper-mlx" {
                     Picker("Modèle", selection: modelBinding) {

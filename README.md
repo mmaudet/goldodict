@@ -71,6 +71,7 @@ Le diff ne retient que les substitutions courtes — quatre mots au plus. Une r�
 |---|---|
 | **Apple `SpeechTranscriber`** (défaut) | Natif macOS 26, transcription au fil de l'eau, texte disponible dès le relâchement |
 | **Whisper MLX** | Modèles `large-v3-turbo`, `large-v3`, `base`, `tiny` — souvent plus juste sur le vocabulaire technique, mais transcription par lots, donc quelques secondes d'attente |
+| **Parakeet MLX** | `parakeet-tdt-0.6b-v3` de NVIDIA. Par lots comme Whisper, sensiblement plus rapide, et il ponctue et met les majuscules de lui-même. Il détecte la langue seul et n'a pas d'équivalent d'`initial_prompt` : le drapeau `biaiser` du lexique reste sans effet, la correction après coup continue de s'appliquer |
 
 Le choix se fait dans le menu ou dans les réglages. Whisper s'appuie sur un démon Python maintenu en vie pour éviter de recharger le modèle à chaque dictée.
 
