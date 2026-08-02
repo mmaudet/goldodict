@@ -16,6 +16,10 @@ struct MenuPanel: View {
 
     @State private var anticipatedProfile: (name: String, application: String?)?
 
+    /// Filtre de l'historique. Vide au repos, il ne coûte rien : la recherche rend
+    /// alors la liste entière.
+    @State private var historyQuery = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -337,6 +341,18 @@ struct MenuPanel: View {
 
     // MARK: - Historique
 
+    /// Lignes montrées au repos, et sous recherche.
+    private static let restingRows = 5
+    private static let searchRows = 12
+
+    /// L'invite du panneau vide dit la vérité du moment : elle ne peut pas promettre
+    /// que tout disparaîtra à la fermeture quand l'utilisateur a demandé le contraire.
+    private var emptyHistoryHint: String {
+        controller.preferences.historyPersisted
+            ? "Rien encore. Le texte dicté restera ici, et d'une session à l'autre."
+            : "Rien encore. Le texte dicté restera ici jusqu'à la fermeture."
+    }
+
     @ViewBuilder
     private var history: some View {
         Divider()
@@ -362,19 +378,39 @@ struct MenuPanel: View {
             .padding(.horizontal, 14)
             .padding(.top, 10)
 
+            // Le champ n'apparaît que lorsqu'il y a de quoi chercher : sous cinq
+            // lignes, tout est déjà à l'écran et il ne serait qu'un encombrement.
+            if controller.history.count > Self.restingRows {
+                TextField("Rechercher dans les dictées…", text: $historyQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 2)
+            }
+
             if controller.history.isEmpty {
-                Text("Rien encore. Le texte dicté restera ici jusqu'à la fermeture.")
+                Text(emptyHistoryHint)
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
             } else {
-                // Cinq lignes : au-delà, le panneau dépasse la moitié de l'écran et
-                // l'historique complet n'a de toute façon pas d'usage.
-                ForEach(controller.history.prefix(5)) { entry in
-                    HistoryRow(entry: entry)
+                // Cinq lignes au repos : au-delà, le panneau dépasse la moitié de
+                // l'écran. Une recherche en montre davantage, puisqu'on est venu
+                // chercher quelque chose de précis.
+                let matches = controller.historyStore.matching(historyQuery)
+                if matches.isEmpty {
+                    Text("Aucune dictée ne contient ce texte.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(matches.prefix(historyQuery.isEmpty ? Self.restingRows : Self.searchRows)) { entry in
+                        HistoryRow(entry: entry)
+                    }
+                    .padding(.horizontal, 8)
                 }
-                .padding(.horizontal, 8)
             }
         }
         .padding(.bottom, 8)
@@ -470,7 +506,7 @@ private struct HistoryRow: View {
     var body: some View {
         Button(action: copy) {
             HStack(alignment: .top, spacing: 8) {
-                Text(entry.time)
+                Text(entry.label(relativeTo: Date()))
                     .font(.system(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)

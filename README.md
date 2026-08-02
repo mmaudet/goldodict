@@ -6,7 +6,7 @@
 
 Dictée vocale pour macOS. Un raccourci, vous parlez, le texte arrive dans l'application où vous étiez — ponctué, accentué, corrigé. Deux partis pris la distinguent des dictées en ligne.
 
-**Tout se passe sur la machine.** Transcription (Whisper MLX ou Apple), correction par modèle de langue, relecture : aucun octet ne sort de l'ordinateur. L'audio n'est jamais conservé, la transcription ne touche pas le disque, l'historique vit en mémoire et disparaît à la fermeture. La dictée reste utilisable là où les services en ligne sont exclus — chez un avocat, par exemple.
+**Tout se passe sur la machine.** Transcription (Whisper MLX ou Apple), correction par modèle de langue, relecture : aucun octet ne sort de l'ordinateur. L'audio n'est jamais conservé, la transcription ne touche pas le disque, l'historique vit en mémoire et disparaît à la fermeture. Il peut être gardé d'une session à l'autre, mais seulement si vous le demandez, et le texte seul : l'audio n'est enregistré dans aucun cas. La dictée reste utilisable là où les services en ligne sont exclus — chez un avocat, par exemple.
 
 **Elle apprend de vos corrections.** Votre cliente s'appelle Ripley ; tout moteur français écrira « replier », aussi sûrement qu'il ouvrira le sas. Corrigez la dictée dans la fenêtre de relecture, et quand la même correction revient trois fois, l'application propose de la retenir — entrée de lexique pour un nom, règle de style transmise au correcteur pour une tournure. Rien ne s'apprend en silence, tout se refuse d'une touche, et le registre des corrections est un fichier JSON lisible qui ne contient jamais vos textes.
 
@@ -37,7 +37,7 @@ Un modificateur seul reste utilisable comme modificateur : frapper une autre tou
 
 **Les répliques.** Trente répliques en version originale, sur le thème de la parole et des machines qui écoutent, de *You talkin' to me?* à *I'm sorry, Dave. I'm afraid I can't do that.* Une nouvelle à chaque dictée, jamais deux fois la même d'affilée. Le format s'y choisit aux flèches du clavier, dans l'onglet Répliques des réglages : réplique seule, réplique et film, ou réplique avec film et année sur deux lignes. Le catalogue est un fichier JSON éditable, `~/Library/Application Support/Goldodict/repliques.json`, complétable depuis les réglages ou à la main.
 
-**Le menu.** Un clic sur l'icône de la barre des menus ouvre un panneau. Une carte teintée y donne l'état en tête, verte au repos, rouge pendant la dictée, orange sur incident, et réunit le profil que la prochaine dictée va viser et le raccourci en vigueur — le même sert à lancer et à arrêter. Suivent les deux boutons d'entrée, dictée et import de fichier, le choix du moteur, les autorisations manquantes s'il y en a, puis les cinq dernières dictées recopiables d'un clic. La dictée lancée depuis ce panneau revient à l'application où vous étiez, et non à Goldodict.
+**Le menu.** Un clic sur l'icône de la barre des menus ouvre un panneau. Une carte teintée y donne l'état en tête, verte au repos, rouge pendant la dictée, orange sur incident, et réunit le profil que la prochaine dictée va viser et le raccourci en vigueur — le même sert à lancer et à arrêter. Suivent les deux boutons d'entrée, dictée et import de fichier, le choix du moteur, les autorisations manquantes s'il y en a, puis les cinq dernières dictées recopiables d'un clic, avec un champ de recherche dès qu'il y en a plus de cinq. La dictée lancée depuis ce panneau revient à l'application où vous étiez, et non à Goldodict.
 
 **Importer un fichier audio.** Le bouton *Importer un fichier audio…* du panneau ouvre un sélecteur de fichier, ou glissez-déposez directement un fichier audio sur l'icône de la barre des menus. Le moteur actuellement choisi transcrit le fichier — Apple ou Whisper, jamais un moteur imposé — et une fenêtre affiche le texte obtenu avec deux boutons, *Copier* et *Coller*. Rien ne s'insère automatiquement, contrairement à une dictée live. Refusé pendant une dictée en cours, le moteur ne tenant qu'une session à la fois.
 
@@ -58,6 +58,21 @@ Trois canaux nourrissent le même moteur, du plus direct au plus discret :
 3. **L'observation du champ** : au départ de la dictée suivante dans la même application, le champ est relu par l'Accessibilité et les retouches faites entre-temps sont relevées. Le contenu du champ ne quitte jamais la mémoire.
 
 Le diff ne retient que les substitutions courtes — quatre mots au plus. Une réécriture est un changement d'avis, pas une correction, elle est ignorée. À la troisième occurrence d'une même correction, une carte *Style appris* apparaît dans le menu : **⏎** adopte (lexique ou règle de style du profil, au choix dans les réglages), **⎋** écarte définitivement. Registre : `~/Library/Application Support/Goldodict/style-observations.json`, paires courtes uniquement.
+
+## Historique
+
+Les dernières dictées restent accessibles depuis le panneau du menu, recopiables d'un clic. Un champ de recherche apparaît dès qu'il y en a plus de cinq ; il ignore la casse et les accents, comme le lexique, si bien que « delai » retrouve « le délai était expiré ».
+
+Quatre réglages, onglet Historique.
+
+| Réglage | Défaut | Effet |
+|---|---|---|
+| **Retenir les dictées** | activé | Désactivé, plus rien n'entre dans l'historique, pas même en mémoire |
+| **Dictées conservées** | 20 | De 5 à 200 |
+| **Conserver après la fermeture** | **désactivé** | Le seul réglage qui écrit du texte dicté sur disque |
+| **Purge automatique** | 30 jours | Ne vaut que pour l'historique conservé. Zéro désactive la purge |
+
+**La persistance est un consentement, pas un défaut.** Au premier lancement l'historique vit en mémoire et meurt avec l'application, et une mise à jour ne retourne pas ce réglage. Coché, le fichier `~/Library/Application Support/Goldodict/historique.json` contient le texte des dictées, leur date et le profil qui les a traitées. Il ne contient jamais l'audio, ni l'application où la dictée a été insérée, ni le dossier imputé. Décocher l'efface, et le bouton *Vider l'historique* efface la mémoire et le fichier du même geste.
 
 ## Mode document
 
